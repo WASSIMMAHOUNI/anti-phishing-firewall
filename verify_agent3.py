@@ -1,5 +1,6 @@
 ﻿import hashlib
 import json
+import math
 import platform
 import subprocess
 import sys
@@ -16,6 +17,7 @@ EXPECTED_DATASET_SHA256 = (
 EXPECTED_TRANSFORMER_SHA256 = (
     "DFC315D2411E72B898E88977A81A6558FD55065540070371B2646D59C11A00B2"
 )
+PROB_TOL = 1e-6
 
 
 def sha256_file(path: Path) -> str:
@@ -76,25 +78,62 @@ def main() -> None:
     assert meta["artifacts_sha256"]["transformer_scores_csv"] == EXPECTED_TRANSFORMER_SHA256
     assert meta["artifacts_sha256"]["emails_clean_csv"] == EXPECTED_DATASET_SHA256
 
-    # Verify model loading and inference in a fresh Python subprocess
-    fresh_code = (
-        "import sys; sys.path.insert(0, 'agent3_outputs'); "
-        "import joblib, agent3; "
-        "bundle = joblib.load('agent3_outputs/agent3_logreg.joblib'); "
-        "assert 'model' in bundle and bundle['threshold'] == 0.5; "
-        "r1 = agent3.predict(0.1, 0.9); r2 = agent3.predict(0.9, 0.1); "
-        "assert 0.0 <= r1['final_probability'] <= 1.0 and r1['final_class'] in (0, 1); "
-        "assert 0.0 <= r2['final_probability'] <= 1.0 and r2['final_class'] in (0, 1); "
-        "print('FRESH_INFERENCE_OK:', r1, r2)"
+    refs = json.loads((out_dir / "reference_examples.json").read_text(encoding="utf-8"))
+    assert len(refs) > 0, "reference_examples.json must not be empty."
+
+    # Verify model loading, reference examples, and invalid inputs in a fresh Python subprocess
+    fresh_code = f"""
+import math, sys
+sys.path.insert(0, 'agent3_outputs')
+import joblib, agent3
+
+bundle = joblib.load('agent3_outputs/agent3_logreg.joblib')
+assert 'model' in bundle and bundle['threshold'] == 0.5
+
+for ex in {refs!r}:
+    res = agent3.predict(ex['nb_score'], ex['text_score'])
+    assert set(res.keys()) >= {{'final_probability', 'final_class'}}
+    assert 0.0 <= res['final_probability'] <= 1.0
+    assert abs(res['final_probability'] - ex['final_probability']) <= {PROB_TOL!r}, (
+        f"Probability mismatch for email_id={{ex['email_id']}}: "
+        f"got={{res['final_probability']}}, expected={{ex['final_probability']}}"
     )
-    res = subprocess.run(
+    assert res['final_class'] == ex['final_class'], (
+        f"Class mismatch for email_id={{ex['email_id']}}: "
+        f"got={{res['final_class']}}, expected={{ex['final_class']}}"
+    )
+
+invalid_cases = [
+    (float('nan'), 0.5),
+    (0.5, float('nan')),
+    (float('inf'), 0.5),
+    (0.5, float('-inf')),
+    (-0.01, 0.5),
+    (0.5, -0.2),
+    (1.01, 0.5),
+    (0.5, 1.5),
+    (True, 0.5),
+    (0.5, False),
+]
+
+for nb_bad, txt_bad in invalid_cases:
+    raised = False
+    try:
+        agent3.predict(nb_bad, txt_bad)
+    except ValueError:
+        raised = True
+    assert raised, f"Expected ValueError for invalid inputs ({{nb_bad!r}}, {{txt_bad!r}})"
+
+print(f"FRESH_INFERENCE_AND_VALIDATION_OK: {{len(refs)}} reference examples + {{len(invalid_cases)}} invalid cases")
+"""
+    proc = subprocess.run(
         [sys.executable, "-c", fresh_code],
         cwd=str(root),
         capture_output=True,
         text=True,
         check=True,
     )
-    print(res.stdout.strip())
+    print(proc.stdout.strip())
     print(
         "VERIFICATION_OK | Python:",
         platform.python_version(),
