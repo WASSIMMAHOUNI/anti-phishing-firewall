@@ -1,0 +1,83 @@
+{
+  "model_name": "Agent 3 Meta-Classifier (Logistic Regression)",
+  "training_split": "val",
+  "hyperparameter_selection_split": "val",
+  "threshold_policy": "fixed_0.5",
+  "evaluation_split": "test",
+  "best_C": 0.01,
+  "validation_5fold_mean_roc_auc": 0.9997773713439315,
+  "coefficients": {
+    "nb_logit": 0.3166662406572894,
+    "text_logit": 0.5671199769565188,
+    "intercept": -0.18458245541750526
+  },
+  "artifacts_sha256": {
+    "emails_clean_csv": "95155F7D9AB86220F08A444E37EC2D7B8965EC88AB51834A03544C8894B67D0F",
+    "agent1_scores_csv": "2ED0E0CE2BFB04F04423B2628DE1A635851F65ADCDE8CBCCDDDDDE3CA8E3AA84",
+    "transformer_scores_csv": "DFC315D2411E72B898E88977A81A6558FD55065540070371B2646D59C11A00B2"
+  },
+  "test_metrics": {
+    "agent1_alone": {
+      "threshold": 0.5,
+      "accuracy": 0.9478414816832358,
+      "precision": 0.9503478052290717,
+      "recall": 0.957467375543741,
+      "f1": 0.9538943060069821,
+      "roc_auc": 0.9879545689319115,
+      "confusion_matrix": [
+        [
+          2998,
+          207
+        ],
+        [
+          176,
+          3962
+        ]
+      ]
+    },
+    "agent2_alone": {
+      "threshold": 0.5,
+      "accuracy": 0.9949611875255345,
+      "precision": 0.9958887545344619,
+      "recall": 0.9951667472208796,
+      "f1": 0.9955276199685724,
+      "roc_auc": 0.9997966414548316,
+      "confusion_matrix": [
+        [
+          3188,
+          17
+        ],
+        [
+          20,
+          4118
+        ]
+      ]
+    },
+    "agent3_fusion": {
+      "threshold": 0.5,
+      "accuracy": 0.9946888192836715,
+      "precision": 0.9951679149553032,
+      "recall": 0.9954084098598357,
+      "f1": 0.9952881478796666,
+      "roc_auc": 0.9997111358596441,
+      "confusion_matrix": [
+        [
+          3185,
+          20
+        ],
+        [
+          19,
+          4119
+        ]
+      ]
+    }
+  },
+  "comparison_note": "Agent 3 fusion performs strongly on test (F1=0.9953, ROC-AUC=0.9997), but its test metrics are marginally below Agent 2 alone (F1=0.9955, ROC-AUC=0.9998); fusion is not reported as an overall performance improvement over Agent 2.",
+  "environment": {
+    "python": "3.13.3",
+    "numpy": "2.1.3",
+    "pandas": "2.3.3",
+    "scikit_learn": "1.6.1",
+    "joblib": "1.6.0"
+  }
+}

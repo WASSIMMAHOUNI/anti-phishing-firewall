@@ -1,0 +1,81 @@
+{
+  "agent": "Agent 2 - Semantic Text Classification (DistilBERT)",
+  "model_checkpoint": "distilbert-base-uncased",
+  "label_mapping": {
+    "0": "Safe",
+    "1": "Not Safe"
+  },
+  "max_length": 256,
+  "train_samples": 34256,
+  "validation": {
+    "samples": 7340,
+    "accuracy": 0.995,
+    "precision": 0.9945,
+    "recall": 0.9966,
+    "f1": 0.9955,
+    "fpr": 0.007179,
+    "fnr": 0.003385,
+    "roc_auc": 0.9997,
+    "pr_auc": 0.9998,
+    "confusion_matrix": {
+      "tn": 3181,
+      "fp": 23,
+      "fn": 14,
+      "tp": 4122
+    },
+    "per_source_accuracy": {
+      "CEAS_08": 0.9967,
+      "Nigerian_Fraud": 0.9959,
+      "Nazario": 0.9912,
+      "SpamAssasin": 0.9838
+    }
+  },
+  "test": {
+    "samples": 7343,
+    "source": "agent3_outputs/agent3_meta.json (key: test_metrics.agent2_alone)",
+    "threshold": 0.5,
+    "accuracy": 0.9878796132370966,
+    "precision": 0.987713803902674,
+    "recall": 0.9908168197196714,
+    "f1": 0.9892628785136929,
+    "roc_auc": 0.9991792518486627,
+    "confusion_matrix": {
+      "tn": 3154,
+      "fp": 51,
+      "fn": 38,
+      "tp": 4100
+    }
+  },
+  "baseline_tfidf_validation": {
+    "accuracy": 0.991,
+    "f1": 0.992,
+    "fpr": 0.014,
+    "fnr": 0.005
+  },
+  "leave_one_source_out_validation": {
+    "held_out_CEAS_08_accuracy": 0.8226,
+    "held_out_SpamAssasin_accuracy": 0.8753
+  },
+  "cpu_latency_ryzen5_4650u": {
+    "mean_ms_per_email": 89.49,
+    "median_ms_per_email": 108.6,
+    "p95_ms_per_email": 128.38,
+    "throughput_emails_per_sec": 11.2,
+    "gpu_required": false
+  },
+  "dataset": {
+    "file": "data/processed/emails_clean.csv",
+    "sha256": "95155F7D9AB86220F08A444E37EC2D7B8965EC88AB51834A03544C8894B67D0F"
+  },
+  "environment": {
+    "python": "3.13.3",
+    "numpy": "2.1.3",
+    "pandas": "2.3.3",
+    "scikit_learn": "1.6.1",
+    "scipy": "1.16.3",
+    "joblib": "1.6.0",
+    "torch": "2.15.0+cpu",
+    "transformers": "5.24.1",
+    "safetensors": "0.8.0"
+  }
+}
