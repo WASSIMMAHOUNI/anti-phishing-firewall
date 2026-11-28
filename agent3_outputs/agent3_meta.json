@@ -1,14 +1,20 @@
 {
   "model_name": "Agent 3 Meta-Classifier (Logistic Regression)",
   "training_split": "val",
-  "threshold_selection_method": "fixed_0.5",
-  "threshold_selection_split": null,
+  "hyperparameter_selection_split": "val",
+  "threshold_policy": "fixed_0.5",
   "evaluation_split": "test",
-  "best_C": 0.1,
+  "best_C": 0.01,
+  "validation_5fold_mean_roc_auc": 0.9997773713439315,
   "coefficients": {
-    "nb_logit": 0.4294824652244424,
-    "text_logit": 2.1374991029607213,
-    "intercept": -0.598023149833563
+    "nb_logit": 0.3166662406572894,
+    "text_logit": 0.5671199769565188,
+    "intercept": -0.18458245541750526
+  },
+  "artifacts_sha256": {
+    "emails_clean_csv": "95155F7D9AB86220F08A444E37EC2D7B8965EC88AB51834A03544C8894B67D0F",
+    "agent1_scores_csv": "2ED0E0CE2BFB04F04423B2628DE1A635851F65ADCDE8CBCCDDDDDE3CA8E3AA84",
+    "transformer_scores_csv": "DFC315D2411E72B898E88977A81A6558FD55065540070371B2646D59C11A00B2"
   },
   "test_metrics": {
     "agent1_alone": {
@@ -31,43 +37,44 @@
     },
     "agent2_alone": {
       "threshold": 0.5,
-      "accuracy": 0.9878796132370966,
-      "precision": 0.987713803902674,
-      "recall": 0.9908168197196714,
-      "f1": 0.9892628785136929,
-      "roc_auc": 0.9991792518486627,
+      "accuracy": 0.9949611875255345,
+      "precision": 0.9958887545344619,
+      "recall": 0.9951667472208796,
+      "f1": 0.9955276199685724,
+      "roc_auc": 0.9997966414548316,
       "confusion_matrix": [
         [
-          3154,
-          51
+          3188,
+          17
         ],
         [
-          38,
-          4100
+          20,
+          4118
         ]
       ]
     },
     "agent3_fusion": {
       "threshold": 0.5,
-      "accuracy": 0.990467111534795,
-      "precision": 0.9927325581395349,
-      "recall": 0.9903334944417593,
-      "f1": 0.9915315751270264,
-      "roc_auc": 0.9994015362354466,
+      "accuracy": 0.9946888192836715,
+      "precision": 0.9951679149553032,
+      "recall": 0.9954084098598357,
+      "f1": 0.9952881478796666,
+      "roc_auc": 0.9997111358596441,
       "confusion_matrix": [
         [
-          3175,
-          30
+          3185,
+          20
         ],
         [
-          40,
-          4098
+          19,
+          4119
         ]
       ]
     }
   },
+  "comparison_note": "Agent 3 fusion performs strongly on test (F1=0.9953, ROC-AUC=0.9997), but its test metrics are marginally below Agent 2 alone (F1=0.9955, ROC-AUC=0.9998); fusion is not reported as an overall performance improvement over Agent 2.",
   "environment": {
-    "python": "3.12.10",
+    "python": "3.13.3",
     "numpy": "2.1.3",
     "pandas": "2.3.3",
     "scikit_learn": "1.6.1",

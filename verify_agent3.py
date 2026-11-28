@@ -1,0 +1,111 @@
+﻿import hashlib
+import json
+import platform
+import subprocess
+import sys
+from pathlib import Path
+
+import joblib
+import numpy as np
+import pandas as pd
+import sklearn
+
+EXPECTED_DATASET_SHA256 = (
+    "95155F7D9AB86220F08A444E37EC2D7B8965EC88AB51834A03544C8894B67D0F"
+)
+EXPECTED_TRANSFORMER_SHA256 = (
+    "DFC315D2411E72B898E88977A81A6558FD55065540070371B2646D59C11A00B2"
+)
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest().upper()
+
+
+def main() -> None:
+    root = Path(__file__).resolve().parent
+    out_dir = root / "agent3_outputs"
+
+    dataset_path = root / "data" / "processed" / "emails_clean.csv"
+    a1_path = root / "agent1_binary_outputs" / "agent1_scores.csv"
+    a2_path = root / "transformer_scores.csv"
+
+    assert dataset_path.exists(), f"Missing {dataset_path}"
+    assert a1_path.exists(), f"Missing {a1_path}"
+    assert a2_path.exists(), f"Missing {a2_path}"
+
+    ds_sha = sha256_file(dataset_path)
+    a2_sha = sha256_file(a2_path)
+    assert ds_sha == EXPECTED_DATASET_SHA256, f"Dataset hash mismatch: {ds_sha}"
+    assert a2_sha == EXPECTED_TRANSFORMER_SHA256, f"Transformer hash mismatch: {a2_sha}"
+
+    data = pd.read_csv(dataset_path)[["email_id", "split", "label"]]
+    a1 = pd.read_csv(a1_path)
+    a2 = pd.read_csv(a2_path)
+
+    assert len(a1) == 14683 and len(a2) == 14683
+    assert not a1["email_id"].duplicated().any()
+    assert not a2["email_id"].duplicated().any()
+    assert set(a1["email_id"]) == set(a2["email_id"])
+
+    merged = (
+        a1.merge(a2, on=["email_id", "split"], validate="one_to_one")
+        .merge(data, on=["email_id", "split"], validate="one_to_one")
+    )
+    assert len(merged) == 14683 and not merged.isna().any().any()
+    assert set(merged["split"]) == {"val", "test"}
+
+    for req_file in [
+        "agent3_logreg.joblib",
+        "agent3_meta.json",
+        "agent3_config.json",
+        "reference_examples.json",
+        "agent3.py",
+    ]:
+        assert (out_dir / req_file).exists(), f"Missing artifact: {req_file}"
+
+    meta = json.loads((out_dir / "agent3_meta.json").read_text(encoding="utf-8"))
+    assert meta["training_split"] == "val"
+    assert meta["hyperparameter_selection_split"] == "val"
+    assert meta["evaluation_split"] == "test"
+    assert meta["threshold_policy"] == "fixed_0.5"
+    assert meta["artifacts_sha256"]["transformer_scores_csv"] == EXPECTED_TRANSFORMER_SHA256
+    assert meta["artifacts_sha256"]["emails_clean_csv"] == EXPECTED_DATASET_SHA256
+
+    # Verify model loading and inference in a fresh Python subprocess
+    fresh_code = (
+        "import sys; sys.path.insert(0, 'agent3_outputs'); "
+        "import joblib, agent3; "
+        "bundle = joblib.load('agent3_outputs/agent3_logreg.joblib'); "
+        "assert 'model' in bundle and bundle['threshold'] == 0.5; "
+        "r1 = agent3.predict(0.1, 0.9); r2 = agent3.predict(0.9, 0.1); "
+        "assert 0.0 <= r1['final_probability'] <= 1.0 and r1['final_class'] in (0, 1); "
+        "assert 0.0 <= r2['final_probability'] <= 1.0 and r2['final_class'] in (0, 1); "
+        "print('FRESH_INFERENCE_OK:', r1, r2)"
+    )
+    res = subprocess.run(
+        [sys.executable, "-c", fresh_code],
+        cwd=str(root),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    print(res.stdout.strip())
+    print(
+        "VERIFICATION_OK | Python:",
+        platform.python_version(),
+        "| sklearn:",
+        sklearn.__version__,
+        "| numpy:",
+        np.__version__,
+        "| pandas:",
+        pd.__version__,
+    )
+
+
+if __name__ == "__main__":
+    main()
