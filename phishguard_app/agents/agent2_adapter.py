@@ -217,7 +217,7 @@ class Agent2Adapter:
         if not script_path.exists():
             self._error = (
                 f"Inference module not found at '{script_path}'. "
-                "Bring text_agent.py from branch feature/transformer-model."
+                "Ensure text_agent.py is present in the repository root (branch main)."
             )
             return
 

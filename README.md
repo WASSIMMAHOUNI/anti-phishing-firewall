@@ -80,7 +80,7 @@ The Streamlit interface (entry point: `phishguard_app/app.py`) provides:
 - **Agent 1/2 disagreement detection** — flagged when agents' binary predictions differ.
 - **Link advisory** — offline HTML `<a href>` extraction and visible-text vs. href mismatch detection.
 - **How It Works page** — architecture, preprocessing contracts, evaluation metrics.
-- **About page** — team information and technology stack.
+- **About page** — project scope, dataset split visualization, live agent inventory, and local run guide.
 
 ---
 
@@ -88,6 +88,7 @@ The Streamlit interface (entry point: `phishguard_app/app.py`) provides:
 
 ```text
 anti-phishing-firewall/
+├── .gitattributes                 # Marks *.joblib artifacts as binary
 ├── .github/
 │   └── workflows/
 │       └── tests.yml              # CI: runs pytest on push/PR to main
@@ -235,7 +236,7 @@ The automated test suite covers all application logic without requiring the Agen
 pytest phishguard_app/tests -v
 ```
 
-**Baseline result:** 66 tests passed (Python 3.13.3, pytest 9.2.0).
+**Baseline result:** 66 passed locally with real Agent 2 weights (Python 3.13.3, pytest 9.2.0); 64 passed, 2 skipped in GitHub Actions CI (the 2 tests requiring the 247 MB model weights are skipped when `models/` is not present).
 
 **Coverage:**
 - Agent 1 adapter: reference examples, edge cases, header completeness, insufficient-evidence flag.
@@ -286,21 +287,27 @@ pytest phishguard_app/tests -v
 | Split | Samples | Accuracy | F1 | ROC-AUC |
 |---|---|---|---|---|
 | Validation | 7,340 | 0.9950 | 0.9955 | 0.9997 |
-| Test | 7,343 | 0.9879 | 0.9893 | 0.9992 |
+| Test (shared split, `agent3_meta.json`) | 7,343 | 0.9950 | 0.9955 | 0.9998 |
+
+> **Metrics note:** The shared test-split values above come from `agent3_outputs/agent3_meta.json` (`test_metrics.agent2_alone`), which evaluates the finalized Agent 2 predictions used by Agent 3. (`agent2_metrics.json`'s `test` block retains an earlier `0.9879` / `0.9893` / `0.9992` snapshot.)
 
 LOSO held-out CEAS_08 accuracy: 0.8226 (vs. Agent 1's 0.69).
 
 ### Agent 3 — Logistic Regression Meta-Classifier
 
-Trained on the validation split (7,340 rows) using `nb_score` and `text_score` as features. Evaluated once on the test split (7,343 rows):
+Trained on the validation split (7,340 rows) using `nb_score` and `text_score` as features. Evaluated once on the shared test split (7,343 rows, `agent3_outputs/agent3_meta.json`):
 
 | Metric | Value |
 |---|---|
-| Accuracy | see `agent3_outputs/agent3_meta.json` |
+| Accuracy | 0.9947 |
+| Precision | 0.9952 |
+| Recall | 0.9954 |
+| F1 | 0.9953 |
+| ROC-AUC | 0.9997 |
 | Coefficients | `nb_logit=0.3167`, `text_logit=0.5671`, `intercept=-0.1846` |
 | Best C | 0.01 |
 
-> Full test-split metrics are available in `agent3_outputs/agent3_meta.json`.
+> **Fusion vs. Agent 2 alone:** On the shared test split, Agent 3 fusion (`0.9947` accuracy, `0.9953` F1, `0.9997` ROC-AUC) is marginally below Agent 2 alone (`0.9950` accuracy, `0.9955` F1, `0.9998` ROC-AUC), while combining both header and text modalities for multi-signal robustness. Full test-split metrics are recorded in `agent3_outputs/agent3_meta.json`.
 
 ---
 
