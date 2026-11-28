@@ -1,7 +1,6 @@
-# PHISHGUARD app requirements (exact verified Python 3.13.3 environment)
-# Install from REPO ROOT:
-#   pip install torch==2.15.0+cpu --index-url https://download.pytorch.org/whl/cpu
-#   pip install -r phishguard_app/requirements_app.txt
+# DEPRECATED — this file is superseded by phishguard_app/requirements.txt
+# Kept for reference only. Do not use for deployment or CI.
+# See phishguard_app/requirements.txt for the authoritative pinned dependency list.
 #
 # Shared Agent 1 + Agent 3 environment (must match agent1_binary_meta.json and agent3_meta.json):
 numpy==2.1.3

@@ -1,5 +1,9 @@
-# PHISHGUARD deployment requirements for Streamlit Community Cloud
-# Consistent with phishguard_app/requirements_app.txt (Python 3.13.3 verified environment)
+# PHISHGUARD — AUTHORITATIVE DEPLOYMENT REQUIREMENTS
+# Used by Streamlit Community Cloud (detected automatically when main file is phishguard_app/app.py).
+# Also used by CI (.github/workflows/tests.yml) and local installation.
+# Verified on Python 3.13.3 — do not silently upgrade pinned versions.
+# Install torch separately first (see README for the --index-url command).
+# phishguard_app/requirements_app.txt is a legacy duplicate; use this file.
 --extra-index-url https://download.pytorch.org/whl/cpu
 
 # Shared Agent 1 + Agent 3 environment (must match agent1_binary_meta.json and agent3_meta.json)
