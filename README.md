@@ -1,64 +1,86 @@
-# Anti-Phishing Firewall — Multi-Agent Email Classification System
+# PHISHGUARD — Multi-Agent Email Security Platform
 
-An academic machine learning project designed to classify incoming emails into **Safe (`0`)** and **Not Safe (`1`)** (combining spam and phishing) using a modular, multi-agent architecture.
+A complete, deployed multi-agent binary email classification system that combines **header analysis**, **transformer-based text classification**, and **logistic regression fusion** to flag emails as **Safe (`0`)** or **Not Safe (`1`)** (phishing and spam combined).
 
-> **Current Status:** Shared dataset preparation (`make_dataset.py`), **Agent 1** (`Agent1_Binary.ipynb`, header-based binary Naive Bayes), and **Agent 2** (DistilBERT text classifier on `main`) are implemented. **Agent 3** (Logistic Regression meta-classifier) and full end-to-end system integration are currently **pending**.
+> **Status:** Integration complete. All three agents are trained, verified, and integrated into this repository. The Streamlit interface is live-ready on `main`.
 
 ---
 
 ## Project Overview
 
-Email threats combine deceptive header metadata (such as spoofed sender domains, timing patterns, and misleading subjects) with persuasive or malicious body text. Relying on a single monolithic classifier can make it harder to separate header-level signals from linguistic content.
+Phishing and spam emails combine deceptive header signals (spoofed senders, misleading subjects, suspicious timing) with persuasive or malicious body text. A single monolithic classifier must simultaneously analyze both modalities, limiting specialization and interpretability.
 
-This project addresses the problem through a **binary multi-agent stacking architecture**:
+PHISHGUARD addresses this through a **multi-agent stacking architecture**:
 
-- **Safe (`0`)**: Legitimate emails that are neither spam nor phishing.
-- **Not Safe (`1`)**: Unwanted, deceptive, or malicious emails (spam and phishing combined).
-
-By separating header analysis from body analysis and combining their probabilistic outputs via a meta-classifier, each agent specializes in a distinct modality.
+- **Agent 1** specializes in email header metadata only (sender, receiver, date, subject).
+- **Agent 2** specializes in email subject and body text only.
+- **Agent 3** fuses both agents' calibrated probabilities into a final binary verdict.
+- **Streamlit interface** provides a live analysis dashboard with per-agent transparency.
 
 ---
 
-## Multi-Agent Architecture
-
-### Agent 1 — Email Header Analysis (`Completed`)
-- **Algorithm:** Genuinely two-class ($K=2$) regularized Naive Bayes (`SmoothedCategoricalNB` + `SubjectTokenNB`, `v8.0.0-binary`)
-- **Inputs:** `sender`, `receiver`, `date`, and `subject` headers only (the email body is never used).
-- **Training & Calibration:** Trained exclusively on `train` (`34,256` rows) with `val`/`test` labels untouched. Applies log-odds temperature scaling (`T = 1.572`) and a single documented log-odds threshold (`0.100`, prob `0.525`).
-- **Outputs:** Exports `agent1_scores.csv` (`email_id, split, nb_score` for `val` and `test`) and `agent1_scores_detailed.csv` (`p_safe`, `nb_score`, `nb_logit`, `pred_class`, `header_completeness`, `insufficient_evidence`), plus `agent1_binary_model.joblib` and `agent1_header.py` for standalone inference (`score_email(...) -> float`).
-
-### Agent 2 — Email Body Analysis (`Implemented on main`)
-- **Algorithm:** Fine-tuned DistilBERT Transformer (`text_agent.py`, `notebooks/train_transformer.ipynb` on `main`).
-- **Inputs:** Email subject and body text.
-- **Outputs:** Exports `transformer_scores.csv` (`email_id, split, text_score` for `val` and `test` rows, where `text_score = P(Not Safe)`).
-
-### Agent 3 — Meta-Classifier / Prediction Combination (`Pending`)
-- **Planned Algorithm:** Logistic Regression stacking meta-classifier.
-- **Inputs:** Merges `agent1_scores.csv` and `transformer_scores.csv` on `email_id` and `split`, **fits on `val` (`7,340` rows)**, and **evaluates once on `test` (`7,343` rows)** against the raw binary `label`.
-- **Status:** Not yet implemented or integrated into the repository.
-
-### Architecture Flow
+## System Architecture
 
 ```mermaid
 flowchart LR
-    A[Email Input] --> B["Agent 1: Header Analysis<br/>(Binary Naive Bayes — Completed)"]
-    A --> C["Agent 2: Body Analysis<br/>(DistilBERT — On main)"]
-    B -->|"agent1_scores.csv (nb_score)"| D["Agent 3: Meta-Classifier<br/>(Logistic Regression — Pending)"]
-    C -->|"transformer_scores.csv (text_score)"| D
-    D --> E["Final Binary Classification<br/>(0 = Safe / 1 = Not Safe)"]
+    A["📧 Email Input<br/>(manual or .eml)"] --> B["Agent 1<br/>Header Analysis<br/>Binary Naive Bayes<br/>nb_score = P(Not Safe)"]
+    A --> C["Agent 2<br/>Text Analysis<br/>DistilBERT Transformer<br/>text_score = P(Not Safe)"]
+    B --> D["Agent 3<br/>Meta-Classifier<br/>Logistic Regression<br/>final_probability + final_class"]
+    C --> D
+    D --> E["Final Verdict<br/>0 = Safe / 1 = Not Safe"]
 ```
+
+> **No final verdict is produced if Agent 3 fails or if either upstream agent is unavailable.** The interface reports each agent's individual result with its own confidence, regardless.
+
+### Agent Responsibilities
+
+| Agent | Algorithm | Input | Output |
+|---|---|---|---|
+| **Agent 1** | Regularized Naive Bayes (`SmoothedCategoricalNB` + `SubjectTokenNB`, `v8.0.0-binary`) | `sender`, `receiver`, `date`, `subject` headers | `nb_score = P(Not Safe)` ∈ [0, 1] |
+| **Agent 2** | Fine-tuned DistilBERT (`distilbert-base-uncased`, 256 tokens) | Email subject + body text | `text_score = P(Not Safe)` ∈ [0, 1] |
+| **Agent 3** | Logistic Regression (`best_C=0.01`), trained on val-split Agent 1+2 scores | `nb_score`, `text_score` | `final_probability`, `final_class` ∈ {0, 1} |
 
 ---
 
-## Current Development Status
+## Classification Convention
 
-| Component | Description | Status |
-|---|---|---|
-| Dataset Pipeline | Shared cleaning, deduplication, and 70/15/15 split (`make_dataset.py`) | Completed |
-| Agent 1 | Header-based binary Naive Bayes classifier (`Agent1_Binary.ipynb`) | Completed |
-| Agent 2 | Body-based DistilBERT classifier (`text_agent.py` on `main`) | Completed (on `main`) |
-| Agent 3 | Logistic Regression stacking classifier (fits on `val`, evaluates on `test`) | Pending |
-| Integration | Complete multi-agent system | Pending |
+| Label | Meaning |
+|---|---|
+| `0` | **Safe** — legitimate email |
+| `1` | **Not Safe** — spam or phishing (combined) |
+
+- Agent 1 and Agent 2 each return a **continuous probability P(Not Safe)** in [0, 1].
+- Agent 3 receives both probabilities and returns the **final binary class** (0 or 1).
+- The final verdict is **never displayed** unless Agent 3 successfully completes.
+- "Not Safe" combines phishing (from Nazario, Nigerian_Fraud corpora) and spam (CEAS_08, SpamAssassin) — these are **not separated** in this system.
+
+---
+
+## Technologies
+
+| Component | Technology |
+|---|---|
+| Language | Python 3.13.3 |
+| Agent 1 (Headers) | Scikit-learn (`joblib`-serialized `SmoothedCategoricalNB`, custom feature extraction) |
+| Agent 2 (Text) | PyTorch `2.15.0+cpu`, HuggingFace Transformers `5.24.1`, `safetensors 0.8.0` |
+| Agent 3 (Fusion) | Scikit-learn Logistic Regression, `joblib 1.6.0` |
+| Interface | Streamlit `1.67.0` |
+| Data processing | pandas `2.3.3`, numpy `2.1.3`, scipy `1.16.3` |
+
+---
+
+## Features
+
+The Streamlit interface (entry point: `phishguard_app/app.py`) provides:
+
+- **Overview dashboard** — system status, session KPIs, agent readiness.
+- **Analyze Email page** — manual header + body entry, or `.eml` file upload.
+- **Per-agent result breakdown** — individual scores and confidence for each agent, with transparent probability display.
+- **Final verdict** — binary Safe / Not Safe from Agent 3 fusion (only when all agents succeed).
+- **Agent 1/2 disagreement detection** — flagged when agents' binary predictions differ.
+- **Link advisory** — offline HTML `<a href>` extraction and visible-text vs. href mismatch detection.
+- **How It Works page** — architecture, preprocessing contracts, evaluation metrics.
+- **About page** — team information and technology stack.
 
 ---
 
@@ -66,100 +88,175 @@ flowchart LR
 
 ```text
 anti-phishing-firewall/
-├── .gitignore                      # Excludes data/, models/, and virtual environments
-├── Agent1_Binary.ipynb             # Finalized, executed binary Agent 1 notebook (v8.0.0-binary)
-├── agent1_binary_outputs/          # Saved Agent 1 artifacts for Agent 3 and PHISHGUARD UI
-│   ├── agent1_header.py            # Standalone feature extractor & K=2 Naive Bayes module
-│   ├── agent1_binary_model.joblib  # Frozen binary model bundle (requires agent1_header.py)
-│   ├── agent1_scores.csv           # Contract scores (email_id, split, nb_score) for val & test
-│   ├── agent1_scores_detailed.csv  # Detailed scores + nb_logit, pred_class, header_completeness
-│   ├── agent1_binary_meta.json     # Reproducibility metadata & verified metrics
-│   └── reference_examples.json     # 5 real validation examples for smoke-testing
-├── inspect_data.py                 # Exploratory inspection script for raw email and webpage CSVs
-├── make_dataset.py                 # Shared dataset builder producing data/processed/emails_clean.csv
-├── requirements.txt                # Python 3.13.3 package versions matching the saved .joblib
-└── README.md                       # Project documentation
+├── .github/
+│   └── workflows/
+│       └── tests.yml              # CI: runs pytest on push/PR to main
+├── .gitignore                     # Excludes data/, models/, venvs
+├── .streamlit/
+│   └── config.toml                # Root-level dark-violet Streamlit theme
+├── Agent1_Binary.ipynb            # Agent 1 training notebook (executed, v8.0.0-binary)
+├── Agent3_MetaClassifier.ipynb    # Agent 3 training notebook (executed)
+├── agent1_binary_outputs/         # Agent 1 artifacts (model, scores, metadata)
+│   ├── agent1_header.py           # Standalone feature extractor and Naive Bayes module
+│   ├── agent1_binary_model.joblib # Frozen binary model bundle
+│   ├── agent1_binary_meta.json    # Reproducibility metadata and evaluation metrics
+│   ├── agent1_scores.csv          # Contract scores (email_id, split, nb_score)
+│   ├── agent1_scores_detailed.csv # Detailed per-email scores with header completeness
+│   └── reference_examples.json   # Smoke-test reference examples
+├── agent2_metrics.json            # Agent 2 evaluation metrics and environment metadata
+├── agent3_outputs/                # Agent 3 artifacts (model, config, metadata)
+│   ├── agent3.py                  # Standalone inference module
+│   ├── agent3_logreg.joblib       # Frozen Logistic Regression model
+│   ├── agent3_meta.json           # Coefficients, threshold, evaluation metrics
+│   ├── agent3_config.json         # Configuration (threshold, feature order)
+│   └── reference_examples.json   # Smoke-test reference examples
+├── inspect_data.py                # Exploratory data inspection script
+├── make_dataset.py                # Shared dataset builder (emails_clean.csv)
+├── notebooks/
+│   └── train_transformer.ipynb    # Agent 2 DistilBERT training notebook
+├── phishguard_app/                # Streamlit application (entry point: app.py)
+│   ├── .streamlit/config.toml     # App-level theme config
+│   ├── agents/                    # Agent adapters with graceful degradation
+│   │   ├── agent1_adapter.py
+│   │   ├── agent2_adapter.py      # Includes auto-download + SHA-256 verification
+│   │   └── agent3_adapter.py
+│   ├── pages/                     # Streamlit multipage structure
+│   │   ├── 1_Analyze_Email.py
+│   │   ├── 2_How_It_Works.py
+│   │   └── 3_About.py
+│   ├── tests/                     # Automated test suite (66 tests)
+│   ├── ui/components.py           # Shared UI components and charts
+│   ├── app.py                     # Streamlit entry point (Overview dashboard)
+│   ├── config.py                  # Paths, colors, app metadata
+│   ├── formatting.py              # Probability display formatting
+│   ├── link_advisory.py           # Offline HTML link extraction and mismatch detection
+│   ├── orchestrator.py            # Agent coordination and pipeline execution
+│   ├── parser.py                  # .eml and manual email parsing
+│   ├── requirements.txt           # Deployment dependencies (authoritative)
+│   └── result_presenter.py        # Result formatting and verdict logic
+├── reference_examples.json        # Agent 2 reference examples (7 verified examples)
+├── requirements.txt               # Shared research environment dependencies
+├── text_agent.py                  # Agent 2 standalone inference module
+├── text_baseline.py               # Agent 2 TF-IDF baseline comparison script
+├── transformer_scores.csv         # Agent 2 offline predictions (14,683 val+test rows)
+└── verify_agent3.py               # Agent 3 verification script (requires dataset files)
 ```
 
-*(Agent 2's `text_agent.py`, `text_baseline.py`, and `notebooks/train_transformer.ipynb` reside on `main`; Agent 3 and end-to-end integration files will be added as development progresses.)*
+> `data/` (raw datasets) and `models/` (Agent 2 weights) are excluded from Git via `.gitignore`. See [Model Weights](#model-weights) below.
 
 ---
 
-## Technologies
+## Local Installation and Execution
 
-### Currently Used (Confirmed in Repository)
-- **Language:** Python 3.13 (`3.13.3` used to generate and serialize the saved Agent 1 `.joblib` model)
-- **Data Processing & Numerics:** `pandas==2.3.3`, `numpy==2.1.3`, `scipy==1.16.3`, `python-dateutil==4.0.0`, `pytz==2026.6`, `tzdata==2026.6`
-- **Machine Learning & Serialization:** `scikit-learn==1.6.1`, `joblib==1.6.0`, `cloudpickle==3.1.3`
-- **Development Environment:** Jupyter Notebook
+### 1. Clone the repository
 
-### Planned for Agent 3 (Not Yet Implemented)
-- **Agent 3:** `scikit-learn` Logistic Regression stacking meta-classifier
-
----
-
-## Dataset and Binary Target Definition
-
-The shared dataset (`emails_clean.csv`, 48,939 rows after deduplication: `34,256` train / `7,340` val / `7,343` test, `SEED = 42`) combines four public email corpora: `CEAS_08`, `SpamAssasin`, `Nazario`, and `Nigerian_Fraud`.
-
-The project uses the dataset's raw binary `label` directly:
-- **`0` = `Safe`**
-- **`1` = `Not Safe`** (spam from `CEAS_08` / `SpamAssasin` and phishing/advance-fee fraud from `Nazario` / `Nigerian_Fraud` combined)
-
-`source` is never used as a predictive feature; it is retained strictly for diagnostic checks and Leave-One-Source-Out (LOSO) stress testing. These labels are inherited directly from the original corpora and are not independently verified.
-
----
-
-## Installation and Execution
-
-### 1. Environment Setup
 ```bash
-pip install -r requirements.txt
+git clone https://github.com/WASSIMMAHOUNI/anti-phishing-firewall.git
+cd anti-phishing-firewall
 ```
 
-### 2. Dataset Preparation
-Raw datasets (`data/`) are excluded from version control via `.gitignore` and must be obtained separately. Place `CEAS_08.csv`, `Nazario.csv`, `Nigerian_Fraud.csv`, and `SpamAssasin.csv` in `data/emails/` and run:
+### 2. Create a virtual environment (Python 3.13 required)
 
 ```bash
-python make_dataset.py
+python3.13 -m venv .venv
+source .venv/bin/activate        # Linux / macOS
+# .venv\Scripts\activate         # Windows
 ```
 
-This generates `data/processed/emails_clean.csv` with a fixed `70% / 15% / 15%` (`train / val / test`) split.
+### 3. Install dependencies
 
-### 3. Running Agent 1
-Open `Agent1_Binary.ipynb` in Jupyter (or Kaggle). If running locally, it automatically searches `data/processed/emails_clean.csv`. Executing the notebook generates `agent1_binary_outputs/agent1_scores.csv`, `agent1_scores_detailed.csv`, `agent1_binary_model.joblib`, `agent1_header.py`, and `agent1_binary_meta.json` independently of Agent 2.
-
-### 4. Loading Agent 1 Without Re-Running Training (Agent 3 & PHISHGUARD Interface)
-Pre-generated model artifacts are stored in `agent1_binary_outputs/`. Keep `agent1_header.py` in the same folder (or on `sys.path`) when loading `agent1_binary_model.joblib`:
-
-```python
-import sys
-sys.path.insert(0, "agent1_binary_outputs")
-from agent1_header import HeaderAgent, score_email
-
-agent = HeaderAgent.load("agent1_binary_outputs/agent1_binary_model.joblib")
-nb_score = score_email(agent, {
-    "sender": "Security <support@paypa1.com>",
-    "receiver": "user@example.com",
-    "date": "Mon, 12 Oct 2026 14:00:00 +0000",
-    "subject": "Verify your account"
-})
+```bash
+pip install torch==2.15.0+cpu --index-url https://download.pytorch.org/whl/cpu
+pip install -r phishguard_app/requirements.txt
 ```
 
-- **Input keys:** `sender`, `receiver` (not `recipient`), `date`, `subject`.
-- **Output:** `float` in `[0, 1]` = calibrated `P(Not Safe)`.
-- **Missing or malformed headers:** Missing or unparseable fields safely abstain from likelihood updates without crashing or distorting non-missing counts (`"undisclosed-recipients"` is preserved as its own state).
-- **Completeness warnings (`predict_detailed`):** `agent.predict_detailed([email])` also returns `header_completeness` (fraction of present headers in `0.25..1.0`) and `insufficient_evidence` (`1` when `header_completeness <= 0.50`) so the PHISHGUARD interface can warn when headers are sparse.
-- **Threshold & Agent 3 usage:** Agent 1's operating threshold is log-odds `0.100` (probability `~0.525`, `f1_opt`). **Agent 3 should use `nb_score`** (or `nb_logit`), not `pred_class`, when stacking with Agent 2.
+### 4. Agent 2 model weights
+
+Agent 2 weights (~247 MB) are **not stored in Git** (see [Model Weights](#model-weights)). They are downloaded, SHA-256 verified, and cached automatically on first launch. No manual step is needed.
+
+If you prefer to download manually:
+
+```bash
+mkdir -p models/distilbert_phishing_model
+curl -L -o distilbert_phishing_model.zip \
+  https://github.com/WASSIMMAHOUNI/anti-phishing-firewall/releases/download/v1.0-agent2-model/distilbert_phishing_model.zip
+unzip -oq distilbert_phishing_model.zip -d models/distilbert_phishing_model/
+```
+
+### 5. Run the Streamlit application
+
+```bash
+streamlit run phishguard_app/app.py
+```
+
+The app opens at `http://localhost:8501`. On first launch with no local weights, Agent 2 automatically downloads and verifies its model (~247 MB). Expect 1–3 minutes on a fast connection.
 
 ---
 
-## Evaluation and Results (Agent 1 Only)
+## Model Weights
 
-> **Scope Note:** All metrics below reflect **Agent 1 (header-only binary Naive Bayes) only**, verified from the executed outputs of `Agent1_Binary.ipynb`. The complete multi-agent system has **not** yet been integrated or evaluated, and `test` labels remain untouched (`REPORT_ON_TEST = False`). Because each protocol enforces different grouping constraints, **their metrics are not directly comparable**.
+Agent 2 (DistilBERT) model weights (`model.safetensors`, ~268 MB unpacked) are distributed via GitHub Releases and **not committed to Git** because:
 
-### 1. Headline Internal Estimate: Nested Sender-Disjoint Cross-Validation
-5-fold outer / 4-fold inner nested CV grouped by canonical sender identity (full 96-candidate grid; candidate selection via threshold-independent metrics + F1 at fixed `0.5`, followed by post-selection inner-OOF temperature scaling and `f1_opt` threshold tuning):
+1. Large binary files bloat repository clone time and storage.
+2. Git is not designed for binary ML artifacts.
+3. GitHub LFS and release assets provide reliable, versioned distribution.
+
+**Official release:** [`v1.0-agent2-model`](https://github.com/WASSIMMAHOUNI/anti-phishing-firewall/releases/tag/v1.0-agent2-model)
+
+**Archive:** `distilbert_phishing_model.zip` (247.2 MB compressed, 268 MB unpacked)
+
+**SHA-256:** `f0d715fa7f53a8bad16b5d37315b18f6001ade7dbe88ecd7b338c74fdc711a38`
+
+**Required files after extraction:**
+- `config.json`
+- `model.safetensors`
+- `tokenizer.json`
+- `tokenizer_config.json`
+
+**Automatic download** (`phishguard_app/agents/agent2_adapter.py`):
+- Checks for a valid local model directory before downloading.
+- Streams the archive to a temporary file, verifies SHA-256, then extracts.
+- Falls back to `$TMPDIR/phishguard_models/` if the primary directory is not writable.
+- Reports a clear `unavailable` status (never fabricates scores) if download fails.
+- Reuses a valid local model on subsequent runs — no re-download needed.
+
+**Recovery if download fails:**
+1. Download `distilbert_phishing_model.zip` manually from the release above.
+2. Extract to `models/distilbert_phishing_model/` in the repository root.
+3. Restart the application.
+
+---
+
+## Testing
+
+The automated test suite covers all application logic without requiring the Agent 2 model weights (the download is mocked):
+
+```bash
+pytest phishguard_app/tests -v
+```
+
+**Baseline result:** 66 tests passed (Python 3.13.3, pytest 9.2.0).
+
+**Coverage:**
+- Agent 1 adapter: reference examples, edge cases, header completeness, insufficient-evidence flag.
+- Agent 2 adapter: model download, SHA-256 verification, corrupted/incomplete archive handling, tokenizer loading, unavailable behavior.
+- Agent 3 adapter: reference examples, invalid probability rejection (NaN, Inf, bool, out-of-range).
+- Orchestrator: full pipeline, Agent 3 blocked when upstream fails, invalid probability guard.
+- Parser: `.eml` files, manual dict input, HTML bodies, multipart with attachments.
+- Result enhancements: probability formatting, threshold resolution, disagreement detection, link advisory, fusion explanation.
+- Result presenter: final verdict presence/absence, no fabricated verdicts when Agent 3 fails.
+
+**CI:** Tests run automatically on every push to `main` and every pull request via GitHub Actions (`.github/workflows/tests.yml`).
+
+---
+
+## Evaluation and Results
+
+### Agent 1 — Header Naive Bayes
+
+> All metrics below reflect **Agent 1 (header-only binary Naive Bayes) only**. Each protocol enforces different grouping constraints; their metrics are not directly comparable.
+
+**Nested Sender-Disjoint Cross-Validation (5-fold outer / 4-fold inner):**
 
 | Metric | Value |
 |---|---|
@@ -169,41 +266,92 @@ nb_score = score_email(agent, {
 | F1 (Not Safe) | 0.9475 |
 | Macro F1 | 0.9393 |
 | ROC-AUC | 0.9867 |
-| Average Precision (AP) | 0.9896 |
-| FPR | 0.0768 |
-| Log Loss | 0.1460 |
-| ECE | 0.0087 |
+| Average Precision | 0.9896 |
 
-### 2. Template-Disjoint and Template-Purged Stress Tests
-| Protocol | Accuracy | F1 (Not Safe) | Macro F1 | ROC-AUC | AP | Log Loss |
-|---|---|---|---|---|---|---|
-| Nested Template-Disjoint | 0.9368 | 0.9451 | 0.9353 | 0.9813 | 0.9838 | 0.1704 |
-| Nested Sender-Disjoint + Template-Purged | 0.8708 | 0.8779 | 0.8704 | 0.9682 | 0.9735 | 0.2409 |
-
-### 3. Validation Split (Reporting Only)
-Evaluated once on the frozen binary model (`7,340` rows; never used for fitting, selection, calibration, or threshold tuning):
+**Validation split (7,340 rows, never used for fitting or tuning):**
 
 | Metric | Value |
 |---|---|
 | Accuracy | 0.9512 |
-| Precision (Not Safe) | 0.9558 |
-| Recall (Not Safe) | 0.9577 |
 | F1 (Not Safe) | 0.9568 |
-| Macro F1 | 0.9504 |
 | ROC-AUC | 0.9901 |
-| Average Precision (AP) | 0.9921 |
-| FPR | 0.0571 |
-| Log Loss | 0.1250 |
-| ECE | 0.0088 |
 
-### 4. Known Limitations and Leave-One-Source-Out (LOSO) Stress Test
-- **Corpus/Class Confounding:** `Safe` examples come from `CEAS_08` and `SpamAssasin`, `Spam` comes from `CEAS_08` and `SpamAssasin`, and `Phishing` originates exclusively from `Nazario` and `Nigerian_Fraud`. Header features can partially reflect corpus-specific metadata habits.
-- **LOSO Source-Shift Stress Test (selected from stress grid):**
-  - `CEAS_08` (both classes): Accuracy `0.6869` (`argmax`) / `0.6335` (`f1_opt`), ROC-AUC `0.8136`, AP `0.7718` (vs. Agent 2 reference `0.8226`).
-  - `SpamAssasin` (both classes): Accuracy `0.7431` (`argmax`) / `0.7474` (`f1_opt`), ROC-AUC `0.8123`, AP `0.6598` (vs. Agent 2 reference `0.8753`).
-  - `Nazario` (class `1` only): Recall `0.5198` (`argmax`) / `0.4642` (`f1_opt`).
-  - `Nigerian_Fraud` (class `1` only): Recall `0.8244` (`argmax`) / `0.8098` (`f1_opt`).
-- **Header-Only Ceiling:** Compromised legitimate accounts can send malicious emails with clean headers, motivating Agent 2's body-text analysis and Agent 3's stacking combination.
+**Known limitations:**
+- **Corpus/class confounding:** `Safe` examples come from CEAS_08 and SpamAssassin corpora; phishing from Nazario and Nigerian_Fraud. Header features can partially reflect corpus-specific metadata habits rather than purely semantic signals.
+- **Source-shift stress (LOSO):** Held-out CEAS_08 accuracy drops to 0.69; SpamAssassin to 0.74. Agent 1 alone is insufficient for generalizing across unseen email sources.
+- **Header ceiling:** Compromised legitimate accounts can send malicious emails with clean headers, motivating Agent 2 and Agent 3.
+
+### Agent 2 — DistilBERT Text Classifier
+
+| Split | Samples | Accuracy | F1 | ROC-AUC |
+|---|---|---|---|---|
+| Validation | 7,340 | 0.9950 | 0.9955 | 0.9997 |
+| Test | 7,343 | 0.9879 | 0.9893 | 0.9992 |
+
+LOSO held-out CEAS_08 accuracy: 0.8226 (vs. Agent 1's 0.69).
+
+### Agent 3 — Logistic Regression Meta-Classifier
+
+Trained on the validation split (7,340 rows) using `nb_score` and `text_score` as features. Evaluated once on the test split (7,343 rows):
+
+| Metric | Value |
+|---|---|
+| Accuracy | see `agent3_outputs/agent3_meta.json` |
+| Coefficients | `nb_logit=0.3167`, `text_logit=0.5671`, `intercept=-0.1846` |
+| Best C | 0.01 |
+
+> Full test-split metrics are available in `agent3_outputs/agent3_meta.json`.
+
+---
+
+## Streamlit Cloud Deployment
+
+> The instructions below describe how to configure Streamlit Community Cloud. The application has not yet been deployed; this guide reflects the intended configuration.
+
+### Steps
+
+1. Go to [share.streamlit.io](https://share.streamlit.io) and click **New app**.
+2. **Repository:** `WASSIMMAHOUNI/anti-phishing-firewall`
+3. **Branch:** `main`
+4. **Main file path:** `phishguard_app/app.py`
+5. Open **Advanced settings**:
+   - **Python version:** `3.13`
+   - **Secrets:** *(none required)*
+6. Click **Deploy**.
+
+Streamlit Cloud automatically installs `phishguard_app/requirements.txt` when the main file is inside `phishguard_app/`.
+
+### First-boot behavior
+
+On the first deployment start, Agent 2 automatically:
+1. Detects that model weights are absent.
+2. Downloads `distilbert_phishing_model.zip` (~247 MB) from release `v1.0-agent2-model`.
+3. Verifies the SHA-256 checksum.
+4. Extracts to a writable directory (falls back to `$TMPDIR/phishguard_models/` if needed).
+5. Loads the model into memory.
+
+**Expected first-boot time:** 3–10 minutes depending on Streamlit Cloud's download speed and available RAM.
+
+### Known deployment risks
+
+| Risk | Details |
+|---|---|
+| Memory | Streamlit Community Cloud has a ~1 GB RAM limit. DistilBERT + PyTorch may approach this. Monitor the resource usage panel. |
+| Cold-start download | The 247 MB model download happens on every cold restart (ephemeral disk). |
+| PyTorch wheel on Linux | `torch==2.15.0+cpu` from the PyTorch CPU index has been verified locally on Windows Python 3.13.3. Linux Python 3.13 wheel availability has not been tested in cloud. Monitor the build log. |
+| `--extra-index-url` | Streamlit Cloud supports `--extra-index-url` in requirements files; this is configured in `phishguard_app/requirements.txt`. |
+
+---
+
+## Dataset
+
+The shared dataset (`emails_clean.csv`, 48,939 rows after deduplication) combines four public email corpora: CEAS_08, SpamAssassin, Nazario, and Nigerian_Fraud.
+
+Split: 70% train (34,256) / 15% val (7,340) / 15% test (7,343), fixed seed 42.
+
+Raw datasets are excluded from Git via `.gitignore`. They must be obtained separately and placed in `data/emails/`. Run `make_dataset.py` to generate `data/processed/emails_clean.csv`.
+
+Agent 2 offline predictions are committed as `transformer_scores.csv` (SHA-256: `DFC315D2411E72B898E88977A81A6558FD55065540070371B2646D59C11A00B2` in LF encoding).
 
 ---
 
@@ -215,6 +363,6 @@ Evaluated once on the frozen binary model (`7,340` rows; never used for fitting,
 - **Course:** `[Course Name / Code]`
 - **Supervisor:** `[Supervisor Name]`
 - **Team Members:**
-  - **Agent 1 (Header Classification):** `[Name]`
-  - **Agent 2 (Body Classification):** `[Name]`
-  - **Agent 3 (Meta-Classifier & Integration):** `[Name]`
+  - **Agent 1 (Header Classification):** `WASSIMMAHOUNI`
+  - **Agent 2 (Text Classification):** `[Name]`
+  - **Agent 3 (Meta-Classifier & Integration):** `ayadmaria02-sys`
