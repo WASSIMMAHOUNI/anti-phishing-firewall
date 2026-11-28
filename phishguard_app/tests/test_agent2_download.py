@@ -1,9 +1,15 @@
 """
 Tests for Agent 2 verified model download, checksum validation,
 corrupted/incomplete archive handling, local reuse, and 3-agent startup.
+
+Tests that require the real 247 MB model weights (never downloaded in CI) are
+guarded with ``pytest.mark.skipif`` and are skipped automatically when the
+``models/`` directory is absent.  All other tests synthesise their own
+temporary fixtures so they are always runnable without the real weights.
 """
 import hashlib
 import io
+import pytest
 import shutil
 import sys
 import zipfile
@@ -20,6 +26,12 @@ from agents.agent2_adapter import (
 
 _REPO_ROOT = Path(__file__).parent.parent.parent
 _REAL_MODEL_DIR = _REPO_ROOT / "models" / "distilbert_phishing_model"
+
+# Skip marker for tests that genuinely need the downloaded model weights.
+_needs_real_model = pytest.mark.skipif(
+    not _REAL_MODEL_DIR.exists(),
+    reason="Real Agent 2 model weights not present (models/ not downloaded — skipped in CI)",
+)
 
 
 class _FakeResponse:
@@ -118,12 +130,20 @@ def test_incomplete_archive_fails_and_reports_unavailable(tmp_path, monkeypatch)
 
 
 def test_existing_model_reused_without_downloading(tmp_path):
+    """Agent2Adapter must not call urlopen when model files are already present.
+
+    This test synthesises minimal stub files so it passes in CI where the real
+    247 MB model weights are never downloaded.  The adapter's presence-check
+    only inspects the filesystem; it does not validate file contents, so stubs
+    are sufficient to exercise the reuse path.
+    """
     target_dir = tmp_path / "models" / "distilbert_phishing_model"
     target_dir.mkdir(parents=True)
-    shutil.copy2(_REAL_MODEL_DIR / "config.json", target_dir / "config.json")
-    shutil.copy2(_REAL_MODEL_DIR / "model.safetensors", target_dir / "model.safetensors")
-    shutil.copy2(_REAL_MODEL_DIR / "tokenizer.json", target_dir / "tokenizer.json")
-    shutil.copy2(_REAL_MODEL_DIR / "tokenizer_config.json", target_dir / "tokenizer_config.json")
+    # Synthetic stubs — no real weights required.
+    (target_dir / "config.json").write_text('{"model_type": "distilbert"}', encoding="utf-8")
+    (target_dir / "model.safetensors").write_bytes(b"stub-weights")
+    (target_dir / "tokenizer.json").write_text("{}", encoding="utf-8")
+    (target_dir / "tokenizer_config.json").write_text("{}", encoding="utf-8")
 
     with (
         patch("urllib.request.urlopen") as mock_open,
@@ -139,6 +159,7 @@ def test_existing_model_reused_without_downloading(tmp_path):
     assert adapter.status()["status"] == "ready"
 
 
+@_needs_real_model
 def test_application_startup_with_all_three_agents():
     from orchestrator import Orchestrator
 
@@ -153,6 +174,7 @@ def test_application_startup_with_all_three_agents():
     assert statuses["agent2"]["model_loaded"] is True
 
 
+@_needs_real_model
 def test_agent2_works_when_metrics_json_absent(tmp_path):
     script_dir = tmp_path / "scripts"
     script_dir.mkdir()

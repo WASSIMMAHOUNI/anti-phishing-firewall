@@ -1,8 +1,8 @@
 # PHISHGUARD — Multi-Agent Email Security Platform
 
-A complete, deployed multi-agent binary email classification system that combines **header analysis**, **transformer-based text classification**, and **logistic regression fusion** to flag emails as **Safe (`0`)** or **Not Safe (`1`)** (phishing and spam combined).
+A complete, integrated multi-agent binary email classification system that combines **header analysis**, **transformer-based text classification**, and **logistic regression fusion** to flag emails as **Safe (`0`)** or **Not Safe (`1`)** (phishing and spam combined).
 
-> **Status:** Integration complete. All three agents are trained, verified, and integrated into this repository. The Streamlit interface is live-ready on `main`.
+> **Status:** Integration complete. All three agents are trained, verified, and integrated into this repository. The Streamlit interface is complete and ready to deploy from `main`. A live deployment has not yet been configured.
 
 ---
 
@@ -338,7 +338,7 @@ On the first deployment start, Agent 2 automatically:
 |---|---|
 | Memory | Streamlit Community Cloud has a ~1 GB RAM limit. DistilBERT + PyTorch may approach this. Monitor the resource usage panel. |
 | Cold-start download | The 247 MB model download happens on every cold restart (ephemeral disk). |
-| PyTorch wheel on Linux | `torch==2.15.0+cpu` from the PyTorch CPU index has been verified locally on Windows Python 3.13.3. Linux Python 3.13 wheel availability has not been tested in cloud. Monitor the build log. |
+| PyTorch wheel on Linux | `torch==2.15.0+cpu` from the PyTorch CPU index is pinned in `phishguard_app/requirements.txt`. Availability of the `+cpu` wheel for Python 3.13 on Linux has not been validated on Streamlit Cloud. Monitor the build log on first deploy. |
 | `--extra-index-url` | Streamlit Cloud supports `--extra-index-url` in requirements files; this is configured in `phishguard_app/requirements.txt`. |
 
 ---
