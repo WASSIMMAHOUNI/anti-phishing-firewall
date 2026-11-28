@@ -101,14 +101,17 @@ with col_c3:
     if a3_meta:
         coeffs = a3_meta.get("coefficients", {})
         lt     = a3_cfg.get("logit_transform", {})
+        thr_policy = a3_meta.get(
+            "threshold_policy", a3_meta.get("threshold_selection_method", "fixed_0.5")
+        )
         st.markdown(
             f"- **Training split:** `{a3_meta.get('training_split', 'val')}` · **Evaluation split:** `{a3_meta.get('evaluation_split', 'test')}`\n"
             f"- **Preprocessing:** Clipped logit (`eps={lt.get('eps', 1e-6)}`, `clip={lt.get('clip', 10.0)}`) in order `['nb_logit', 'text_logit']`\n"
-            f"- **Final decision threshold:** Fixed `{a3_cfg.get('decision_threshold', 0.5):.2f}` (`threshold_selection_method = {a3_meta.get('threshold_selection_method', 'fixed_0.5')}`)\n"
-            f"- **Regularization:** `C = {a3_meta.get('best_C', 0.1)}`"
+            f"- **Final decision threshold:** Fixed `{a3_cfg.get('decision_threshold', 0.5):.2f}` (`threshold_policy = {thr_policy}`)\n"
+            f"- **Regularization:** `C = {a3_meta.get('best_C', '—')}`"
         )
         if coeffs:
-            render_fusion_weights_chart(coeffs)
+            render_fusion_weights_chart(coeffs, best_c=a3_meta.get("best_C"))
     else:
         info_banner("Agent 3 metadata not loaded.")
 

@@ -894,7 +894,7 @@ def render_confusion_matrix_chart(cm: List[List[int]], title: str):
     st.altair_chart(chart, use_container_width=True)
 
 
-def render_fusion_weights_chart(coeffs: Dict[str, float]):
+def render_fusion_weights_chart(coeffs: Dict[str, float], best_c: Any = None):
     c = config.COLORS
     rows = [
         {"Parameter": "text_logit (Agent 2)", "Weight": float(coeffs["text_logit"]), "Color": c["agent2"]},
@@ -902,6 +902,7 @@ def render_fusion_weights_chart(coeffs: Dict[str, float]):
         {"Parameter": "intercept (bias)", "Weight": float(coeffs["intercept"]), "Color": c["pending"]},
     ]
     df = pd.DataFrame(rows)
+    title = f"Agent 3 Fusion Coefficients (C = {best_c})" if best_c is not None else "Agent 3 Fusion Coefficients"
     chart = (
         alt.Chart(df)
         .mark_bar(cornerRadiusEnd=4, height=24)
@@ -911,7 +912,7 @@ def render_fusion_weights_chart(coeffs: Dict[str, float]):
             color=alt.Color("Color:N", scale=None, legend=None),
             tooltip=["Parameter:N", alt.Tooltip("Weight:Q", format=".4f")],
         )
-        .properties(height=180, title="Agent 3 Fusion Coefficients (C = 0.1)")
+        .properties(height=180, title=title)
     )
     st.altair_chart(_altair_theme(chart), use_container_width=True)
 

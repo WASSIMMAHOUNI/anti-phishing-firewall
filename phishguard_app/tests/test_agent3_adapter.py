@@ -33,10 +33,15 @@ def test_live_agent3_reference_examples(live_agent3_adapter):
 
 @pytest.mark.parametrize("bad_nb,bad_text", [
     (float("nan"), 0.5),
-    (0.5, float("inf")),
-    (-0.1, 0.5),
-    (0.5, 1.2),
+    (0.5, float("nan")),
+    (float("inf"), 0.5),
+    (0.5, float("-inf")),
+    (-0.01, 0.5),
+    (0.5, -0.2),
+    (1.01, 0.5),
+    (0.5, 1.5),
     (True, 0.5),
+    (0.5, False),
     ("0.5", 0.5),
 ])
 def test_live_agent3_rejects_invalid_probabilities(live_agent3_adapter, bad_nb, bad_text):

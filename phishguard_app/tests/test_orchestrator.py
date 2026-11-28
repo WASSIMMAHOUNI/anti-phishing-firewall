@@ -150,6 +150,62 @@ def test_end_to_end_safe_and_suspicious_eml_files(orchestrator, reference_exampl
         assert verdict["verdict_available"] is False
 
 
+def test_live_disagreement_and_agent3_failure_scenarios():
+    """
+    Explicitly verify:
+      - Scenario 3: Live email where Agent 1 and Agent 2 disagree -> Agent 3 uses exact upstream scores.
+      - Scenario 6: Agent 3 failing -> no final verdict is displayed.
+    """
+    from orchestrator import Orchestrator
+    from result_presenter import (
+        build_disagreement_summary,
+        build_verdict_summary,
+        resolve_agent_thresholds,
+    )
+
+    orch = Orchestrator()
+    statuses = orch.get_all_status()
+    thresholds = resolve_agent_thresholds(statuses)
+
+    # Benign headers (Agent 1 Safe) + phishing body (Agent 2 Not Safe)
+    disagree_email = {
+        "sender": "colleague@university.edu",
+        "receiver": "researcher@university.edu",
+        "date": "Tue, 14 May 2024 09:15:00 +0000",
+        "subject": "Meeting notes for Thursday",
+        "body": "URGENT: Your mailbox quota is exceeded. Verify your password immediately at http://evil-university.com/auth or your account will be suspended.",
+    }
+    res = orch.analyze(disagree_email)
+    assert res["agent1"]["available"] is True
+    assert res["agent2"]["available"] is True
+    assert res["agent3"]["available"] is True
+
+    dis = build_disagreement_summary(res, thresholds, a3_meta=statuses["agent3"]["meta"])
+    assert dis["comparable"] is True
+    assert dis["disagree"] is True
+    assert dis["a1_side"] != dis["a2_side"]
+
+    expected = orch.agent3.run(res["agent1"]["nb_score"], res["agent2"]["text_score"])
+    assert res["agent3"]["final_probability"] == pytest.approx(expected["final_probability"], abs=1e-12)
+    assert res["agent3"]["final_class"] == expected["final_class"]
+
+    # Scenario 6: Agent 3 fails -> Final verdict unavailable
+    class _FailingAgent3:
+        def status(self):
+            return {"name": "Agent 3", "status": "error", "error": "boom", "meta": None, "config": None}
+        def run(self, nb_score, text_score):
+            raise RuntimeError("Agent 3 crashed")
+
+    orch.agent3 = _FailingAgent3()
+    fail_res = orch.analyze(disagree_email)
+    assert fail_res["agent3"]["available"] is False
+    assert fail_res["agent3"]["status"] == "failed"
+    verdict = build_verdict_summary(fail_res)
+    assert verdict["verdict_available"] is False
+    assert verdict["final_score"] is None
+    assert "unavailable" in verdict["verdict_label"].lower()
+
+
 def test_live_full_pipeline_all_scenarios():
     """
     End-to-end tests of the real 3-agent pipeline (Agent 1 -> Agent 2 -> Agent 3):
