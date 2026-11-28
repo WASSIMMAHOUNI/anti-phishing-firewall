@@ -1,0 +1,31 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Run test suite (Python 3.13)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install CPU-only PyTorch from PyTorch index
+        run: pip install torch==2.15.0+cpu --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install application dependencies
+        run: pip install -r phishguard_app/requirements.txt
+
+      - name: Run test suite
+        run: pytest phishguard_app/tests -v
+        # Tests mock the Agent 2 model download — no 247 MB artifact is fetched during CI.
