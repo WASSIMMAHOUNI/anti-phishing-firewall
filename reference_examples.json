@@ -1,0 +1,61 @@
+[
+  {
+    "case": "Empty subject / safe",
+    "source": "synthetic_reference",
+    "true_label": 0,
+    "subject": "",
+    "body": "Team meeting moved to Thursday at 10 AM in Room B2. Please bring your laptop.",
+    "text_score": 0.057951
+  },
+  {
+    "case": "Urgent credential lure",
+    "source": "synthetic_reference",
+    "true_label": 1,
+    "subject": "URGENT: Account Suspended",
+    "body": "URGENT: Your bank account has been suspended due to unusual login. Click here immediately to verify your credentials.",
+    "text_score": 0.999732
+  },
+  {
+    "case": "Routine project sync",
+    "source": "synthetic_reference",
+    "true_label": 0,
+    "subject": "Project sync",
+    "body": "Hi team, let us meet tomorrow at 10 AM in room B2.",
+    "text_score": 0.007523
+  },
+  {
+    "case": "Invoice lure",
+    "source": "synthetic_reference",
+    "true_label": 1,
+    "subject": "Overdue Invoice #4821",
+    "body": "Dear customer, your account will be locked unless you open the attached payment portal and confirm your billing details.",
+    "text_score": 0.999779
+  },
+  {
+    "email_id": 1,
+    "split": "val",
+    "source": "CEAS_08",
+    "true_label": 1,
+    "subject": "Befriend Jenna Jameson",
+    "body": "\nUpgrade your sex and pleasures with these techniques http://www.brightmade.com\n\n\n",
+    "text_score": 0.999836
+  },
+  {
+    "email_id": 8,
+    "split": "val",
+    "source": "CEAS_08",
+    "true_label": 0,
+    "subject": "[Bug 5780] URI processing turns uuencoded strings into http URI's which then causes FPs",
+    "body": "http://issues.apache.org/SpamAssassin/show_bug.cgi?id=5780\n\n\nwrzzpv@sidney.com changed:\n\n           What    |Removed                     |Added\n----------------------------------------------------------------------------\nOtherBugsDependingO|                            |5813\n              nThis|                            |\n\n\n\n\n\n\n------- You are receiving this mail because: -------\nYou are the assignee for the bug, or are watching the assignee.\n\n\n",
+    "text_score": 0.000171
+  },
+  {
+    "email_id": 11,
+    "split": "test",
+    "source": "CEAS_08",
+    "true_label": 1,
+    "subject": "It combines the best of Creative Suite 3 Design Premium, Web Premium, and Production Premium editions",
+    "body": "\nAdobe Creative Suite 3 Master Collection for Win\n\nhttp://oemmerchant.com\n\nFeatures:\nProfessional page layout, image editing, vector illustration, and print production\nWebsite design, development, prototyping, and blogging\nCreation of rich interactive content\nIndustry-standard visual effects and motion graphics\nVideo capture, editing, and production; DVD titling; and digital audio\n\n\n",
+    "text_score": 0.999729
+  }
+]
