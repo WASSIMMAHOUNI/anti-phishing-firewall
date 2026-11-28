@@ -1,6 +1,5 @@
 ﻿import hashlib
 import json
-import math
 import platform
 import subprocess
 import sys
@@ -81,16 +80,17 @@ def main() -> None:
     refs = json.loads((out_dir / "reference_examples.json").read_text(encoding="utf-8"))
     assert len(refs) > 0, "reference_examples.json must not be empty."
 
-    # Verify model loading, reference examples, and invalid inputs in a fresh Python subprocess
     fresh_code = f"""
-import math, sys
+import json, sys
+from pathlib import Path
 sys.path.insert(0, 'agent3_outputs')
 import joblib, agent3
 
 bundle = joblib.load('agent3_outputs/agent3_logreg.joblib')
 assert 'model' in bundle and bundle['threshold'] == 0.5
 
-for ex in {refs!r}:
+refs_loaded = json.loads(Path('agent3_outputs/reference_examples.json').read_text(encoding='utf-8'))
+for ex in refs_loaded:
     res = agent3.predict(ex['nb_score'], ex['text_score'])
     assert set(res.keys()) >= {{'final_probability', 'final_class'}}
     assert 0.0 <= res['final_probability'] <= 1.0
@@ -124,15 +124,18 @@ for nb_bad, txt_bad in invalid_cases:
         raised = True
     assert raised, f"Expected ValueError for invalid inputs ({{nb_bad!r}}, {{txt_bad!r}})"
 
-print(f"FRESH_INFERENCE_AND_VALIDATION_OK: {{len(refs)}} reference examples + {{len(invalid_cases)}} invalid cases")
+print(f"FRESH_INFERENCE_AND_VALIDATION_OK: {{len(refs_loaded)}} reference examples + {{len(invalid_cases)}} invalid cases")
 """
     proc = subprocess.run(
         [sys.executable, "-c", fresh_code],
         cwd=str(root),
         capture_output=True,
         text=True,
-        check=True,
     )
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"Subprocess verification failed (exit {proc.returncode}):\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+        )
     print(proc.stdout.strip())
     print(
         "VERIFICATION_OK | Python:",
