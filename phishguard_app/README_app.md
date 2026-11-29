@@ -25,22 +25,20 @@ It runs three independent ML agents in sequence to classify an email as **Safe (
 pip install torch==2.15.0+cpu --index-url https://download.pytorch.org/whl/cpu
 
 # 2. Install remaining pinned dependencies from the repo root
-pip install -r phishguard_app/requirements_app.txt
+pip install -r phishguard_app/requirements.txt
 ```
 
-### Agent 2 Weights Placement (`models/distilbert_phishing_model/`)
+> **Note:** `phishguard_app/requirements.txt` is the authoritative deployment dependency file. `phishguard_app/requirements_app.txt` is **deprecated** and kept only for backward compatibility.
+
+### Agent 2 Weights (Automatic Download & Verification)
 
 Agent 2's weights (`268 MB` unpacked) are excluded from Git via `.gitignore` (`models/`).
-Download `distilbert_phishing_model.zip` from Release `v1.0-agent2-model` and extract it so the folder contains:
+On first startup, `Agent2Adapter` automatically:
 
-```text
-models/distilbert_phishing_model/
-├── config.json
-├── model.safetensors
-├── tokenizer.json
-├── tokenizer_config.json
-└── training_args.bin
-```
+1. Checks `models/distilbert_phishing_model/` (and `$TMPDIR/phishguard_models/` as a fallback) for existing weights.
+2. If missing, downloads `distilbert_phishing_model.zip` (~247 MB) from GitHub Release `v1.0-agent2-model`.
+3. Verifies the archive's SHA-256 checksum (`f0d715fa7f53a8bad16b5d37315b18f6001ade7dbe88ecd7b338c74fdc711a38`).
+4. Safely extracts the archive and caches it locally for subsequent runs.
 
 ---
 

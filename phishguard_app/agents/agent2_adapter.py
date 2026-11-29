@@ -1,7 +1,7 @@
 """
 Agent 2 adapter — DistilBERT text classifier.
 
-Supports the latest text_agent.py contract (commit 878c25b on feature/transformer-model):
+Supports the latest text_agent.py contract (commit de11b2a on main):
   predict_email(subject: str, body: str, model_dir: Optional[str] = None) -> float
 and falls back to TextAgent(model_dir=...).score_email(subject, body) if needed.
 
@@ -217,7 +217,7 @@ class Agent2Adapter:
         if not script_path.exists():
             self._error = (
                 f"Inference module not found at '{script_path}'. "
-                "Bring text_agent.py from branch feature/transformer-model."
+                "Ensure text_agent.py is present in the repository root (branch main)."
             )
             return
 
